@@ -41,6 +41,16 @@
         "test": [
             "Composer\\Config::disableProcessTimeout",
             "@php vendor/phpunit/phpunit/phpunit"
+        ],
+        "verify": [
+            "Composer\\Config::disableProcessTimeout",
+            "@lint",
+            "@analyse",
+            "@test",
+            "pnpm run typecheck",
+            "pnpm run lint:js",
+            "pnpm test",
+            "pnpm run build"
         ]
     }
 }

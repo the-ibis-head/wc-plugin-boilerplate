@@ -1,0 +1,211 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '8.1', '8.2', '8.3', '8.4' ]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+          extensions: mbstring, xml, curl, zip, gd, intl, mysqli, pdo_sqlite, sqlite3
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Lint PHP
+        run: composer lint
+
+      - name: Analyse PHP
+        run: composer analyse
+
+      - name: Install WordPress PHPUnit test library
+        run: bin/install-wp-tests.sh 7.2.0
+
+      - name: Set up SQLite WordPress test environment
+        run: bin/setup-wp-test-env.sh "$RUNNER_TEMP/wp-test"
+
+      - name: Run PHPUnit
+        env:
+          WP_TESTS_ABSPATH: ${{ runner.temp }}/wp-test
+        run: composer test
+
+  js:
+    name: JS / React
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Lint JavaScript
+        run: pnpm run lint:js
+
+      - name: Run Vitest
+        run: pnpm test
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: build/
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: Playwright E2E
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.31.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Set up WordPress with SQLite
+        run: |
+          set -euo pipefail
+          WP_DIR="$RUNNER_TEMP/wp-e2e"
+          WP_URL="http://127.0.0.1:8888"
+          WP_CLI="$RUNNER_TEMP/wp-cli.phar"
+
+          bin/setup-wp-test-env.sh "$WP_DIR"
+
+          cat > "$WP_DIR/wp-config.php" <<'PHP'
+          <?php
+          define( 'DB_PATH', __DIR__ . '/wp-content/database/e2e.sqlite' );
+          define( 'DB_NAME', 'wordpress' );
+          define( 'DB_USER', 'wordpress' );
+          define( 'DB_PASSWORD', 'wordpress' );
+          define( 'DB_HOST', 'localhost' );
+          define( 'DB_CHARSET', 'utf8mb4' );
+          define( 'DB_COLLATE', '' );
+          define( 'AUTH_KEY', 'wc-plugin-boilerplate-e2e-auth-key' );
+          define( 'SECURE_AUTH_KEY', 'wc-plugin-boilerplate-e2e-secure-auth-key' );
+          define( 'LOGGED_IN_KEY', 'wc-plugin-boilerplate-e2e-logged-in-key' );
+          define( 'NONCE_KEY', 'wc-plugin-boilerplate-e2e-nonce-key' );
+          define( 'AUTH_SALT', 'wc-plugin-boilerplate-e2e-auth-salt' );
+          define( 'SECURE_AUTH_SALT', 'wc-plugin-boilerplate-e2e-secure-auth-salt' );
+          define( 'LOGGED_IN_SALT', 'wc-plugin-boilerplate-e2e-logged-in-salt' );
+          define( 'NONCE_SALT', 'wc-plugin-boilerplate-e2e-nonce-salt' );
+          $table_prefix = 'wp_';
+          define( 'WP_DEBUG', false );
+          define( 'WP_DEBUG_LOG', false );
+          define( 'WP_DEBUG_DISPLAY', false );
+          define( 'WP_ENVIRONMENT_TYPE', 'local' );
+          if ( ! defined( 'ABSPATH' ) ) {
+          	define( 'ABSPATH', __DIR__ . '/' );
+          }
+          require_once ABSPATH . 'wp-settings.php';
+          PHP
+
+          curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$WP_CLI"
+          ln -s "$GITHUB_WORKSPACE" "$WP_DIR/wp-content/plugins/wc-plugin-boilerplate"
+          cp "$GITHUB_WORKSPACE/tests/e2e/ci-auto-login.php" "$WP_DIR/wp-content/mu-plugins/ci-auto-login.php"
+
+          php -d memory_limit=512M "$WP_CLI" core install \
+            --path="$WP_DIR" \
+            --url="$WP_URL" \
+            --title="WC Plugin Boilerplate E2E" \
+            --admin_user=admin \
+            --admin_password=password \
+            --admin_email=admin@example.com \
+            --skip-email
+
+          php -d memory_limit=512M "$WP_CLI" option update home "$WP_URL" --path="$WP_DIR"
+          php -d memory_limit=512M "$WP_CLI" option update siteurl "$WP_URL" --path="$WP_DIR"
+          php -d memory_limit=512M "$WP_CLI" rewrite structure '/%postname%/' --path="$WP_DIR"
+          php -d memory_limit=512M "$WP_CLI" plugin activate woocommerce wc-plugin-boilerplate --path="$WP_DIR"
+          php -d memory_limit=512M "$WP_CLI" transient delete _wc_activation_redirect --path="$WP_DIR" || true
+
+      - name: Run Playwright tests
+        run: |
+          set -euo pipefail
+          WP_DIR="$RUNNER_TEMP/wp-e2e"
+          WP_URL="http://127.0.0.1:8888"
+
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8888 -t "$WP_DIR" "$GITHUB_WORKSPACE/tests/e2e/router.php" > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 30); do
+            if curl -fsS "$WP_URL/" > /dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          set +e
+          WP_BASE_URL="$WP_URL" pnpm run test:e2e
+          TEST_EXIT=$?
+          set -e
+
+          if [ "$TEST_EXIT" -ne 0 ]; then
+            echo '--- PHP server log ---'
+            cat "$RUNNER_TEMP/php-server.log"
+          fi
+
+          exit "$TEST_EXIT"

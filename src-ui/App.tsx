@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import {
+	QueryClient,
+	QueryClientProvider,
+	useQuery,
+} from '@tanstack/react-query';
 import { RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -8,10 +12,10 @@ import { ModulesTable, toModuleRows } from '@/components/modules-table';
 import { fetchStatus } from '@/lib/api';
 
 function StatusPanel() {
-	const { data, isPending, isError, error, refetch, isFetching } = useQuery({
+	const { data, isPending, isError, error, refetch, isFetching } = useQuery( {
 		queryKey: [ 'wc-plugin-boilerplate', 'status' ],
 		queryFn: fetchStatus,
-	});
+	} );
 
 	return (
 		<Card>
@@ -31,7 +35,10 @@ function StatusPanel() {
 				{ isPending && <p>Loading status…</p> }
 				{ isError && (
 					<p role="alert" className="text-destructive">
-						Failed to load status: { error instanceof Error ? error.message : 'Unknown error' }
+						Failed to load status:{ ' ' }
+						{ error instanceof Error
+							? error.message
+							: 'Unknown error' }
 					</p>
 				) }
 				{ data && (
@@ -39,7 +46,7 @@ function StatusPanel() {
 						<p className="text-sm text-muted-foreground">
 							{ data.plugin } v{ data.version }
 						</p>
-						<ModulesTable data={ toModuleRows(data.modules) } />
+						<ModulesTable data={ toModuleRows( data.modules ) } />
 					</div>
 				) }
 			</CardContent>
@@ -50,13 +57,13 @@ function StatusPanel() {
 export function App() {
 	const [ queryClient ] = useState(
 		() =>
-			new QueryClient({
+			new QueryClient( {
 				defaultOptions: {
 					queries: {
 						retry: false,
 					},
 				},
-			}),
+			} )
 	);
 
 	return (

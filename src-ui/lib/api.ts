@@ -6,12 +6,12 @@ export type StatusResponse = {
 	modules: string[];
 };
 
-export function fetchStatus(): Promise<StatusResponse> {
-	return apiFetch<StatusResponse>({
+export function fetchStatus(): Promise< StatusResponse > {
+	return apiFetch< StatusResponse >( {
 		path: '/wc-plugin-boilerplate/v1/status',
-	});
+	} );
 }
 
-export function formatModuleName(slug: string): string {
-	return slug.charAt(0).toUpperCase() + slug.slice(1);
+export function formatModuleName( slug: string ): string {
+	return slug.charAt( 0 ).toUpperCase() + slug.slice( 1 );
 }

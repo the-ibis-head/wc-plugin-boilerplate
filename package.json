@@ -2,6 +2,7 @@
   "name": "wc-plugin-boilerplate",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "pnpm@12.31.0",
   "description": "Frontend tooling for the WC Plugin Boilerplate WordPress plugin.",
   "scripts": {
     "build": "wp-scripts build --webpack-src-dir=src-ui --output-path=build",
@@ -37,7 +38,7 @@
     "postcss": "^8.5.35",
     "shadcn": "^4.24.1",
     "tailwindcss": "^3.4.19",
-    "typescript": "^7.1.2",
+    "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   }
 }

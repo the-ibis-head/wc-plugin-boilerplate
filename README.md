@@ -20,7 +20,7 @@ The plugin uses the `ThothProcess` PHP namespace, Composer PSR-4 autoloading, Wo
 - PHP 8.1 or newer (tested with PHP 8.4)
 - Composer 2
 - Node.js 20 or newer
-- pnpm (recommended) or npm
+- pnpm (required — the repository uses `pnpm-lock.yaml`)
 - WordPress Studio and the Studio CLI for the local site workflow below
 
 ## Project structure
@@ -40,9 +40,21 @@ wc-plugin-boilerplate/
 ├── src-ui/                          # React/TypeScript admin app
 ├── tests/
 │   ├── Unit/PluginTest.php         # WP-PHPUnit tests
-│   └── e2e/admin.spec.ts           # Playwright tests
-├── composer.json                   # PHP dependencies, PSR-4, lint/analyse/test scripts
-├── package.json                    # React tooling and build/test scripts
+│   └── e2e/
+│       ├── admin.spec.ts           # Playwright tests
+│       ├── ci-auto-login.php       # CI-only Studio auto-login emulation
+│       └── router.php              # PHP built-in server router for CI
+├── bin/
+│   ├── install-wp-tests.sh         # Installs the WP PHPUnit test library
+│   └── setup-wp-test-env.sh        # Builds a disposable WP + WooCommerce + SQLite environment
+├── .github/
+│   ├── workflows/ci.yml            # GitHub Actions (PHP, JS/React, Playwright E2E)
+│   ├── ISSUE_TEMPLATE/             # YAML issue forms
+│   └── pull_request_template.md
+├── CHANGELOG.md                    # Keep a Changelog / SemVer
+├── CONTRIBUTING.md                 # Contribution guide
+├── composer.json                   # PHP dependencies, PSR-4, lint/analyse/test/verify scripts
+├── package.json                    # React tooling and build/test scripts (pnpm)
 ├── phpcs.xml.dist                  # WordPress Coding Standards
 ├── phpstan.neon.dist               # PHPStan level 6 + WordPress stubs
 ├── phpunit.xml.dist                # WP-PHPUnit configuration
@@ -58,16 +70,11 @@ From the plugin root:
 cd ~/Library/CloudStorage/Dropbox/Projects/wc-plugin-boilerplate
 
 composer install
-pnpm install
+pnpm install --frozen-lockfile
 pnpm run build
 ```
 
-If you use npm instead of pnpm:
-
-```bash
-npm install
-npm run build
-```
+> **Package manager:** this project uses **pnpm** and commits `pnpm-lock.yaml`. There is no `package-lock.json`, so `npm ci` is not supported. Use `pnpm install --frozen-lockfile` instead.
 
 `composer install` generates `vendor/autoload.php`. The plugin displays an admin notice if the autoloader is missing.
 
@@ -211,6 +218,9 @@ Do not add a trailing slash to the symlink path when removing it.
 | `composer lint:fix` | Run PHPCBF to auto-fix coding standards issues |
 | `composer analyse` | Run PHPStan level 6 with WordPress and WP-CLI stubs |
 | `composer test` | Run the WP-PHPUnit test suite |
+| `composer verify` | Run all PHP checks plus JS typecheck, ESLint, Vitest, and the production build |
+
+`composer verify` expects `pnpm install --frozen-lockfile` to have been run first, and requires a WordPress installation for PHPUnit (see below).
 
 ### PHPUnit setup
 
@@ -236,7 +246,20 @@ Relevant environment variables:
 | `WP_TESTS_SQLITE_FILE` | Override the SQLite test database file path |
 | `WP_TESTS_ABSPATH` | Override the WordPress site root used by the test bootstrap |
 
-Then run:
+The test bootstrap finds the WordPress site root from `WP_TESTS_ABSPATH`, `PWD`, `getcwd()`, or the plugin directory. If you run Composer from the real path outside a WordPress site, set `WP_TESTS_ABSPATH` explicitly:
+
+```bash
+WP_TESTS_ABSPATH="$HOME/Studio/wc-plugin-boilerplate-dev" composer test
+```
+
+Alternatively, assemble a disposable WordPress + WooCommerce + SQLite site matching CI:
+
+```bash
+bin/setup-wp-test-env.sh /tmp/wp-test
+WP_TESTS_ABSPATH=/tmp/wp-test composer test
+```
+
+Run the suite:
 
 ```bash
 composer test
@@ -246,9 +269,9 @@ composer test
 
 | Command | Purpose |
 | --- | --- |
-| `pnpm run build` / `npm run build` | Build the admin React app into `build/` |
-| `pnpm run start` / `npm start` | Start `@wordpress/scripts` in watch mode |
-| `pnpm test` / `npm test` | Run Vitest unit tests |
+| `pnpm run build` | Build the admin React app into `build/` |
+| `pnpm run start` | Start `@wordpress/scripts` in watch mode |
+| `pnpm test` | Run Vitest unit tests |
 | `pnpm run test:watch` | Run Vitest in watch mode |
 | `pnpm run test:e2e` | Run Playwright end-to-end tests |
 | `pnpm run typecheck` | Run TypeScript with `--noEmit` |
@@ -272,6 +295,29 @@ Install Playwright browsers if needed:
 
 ```bash
 pnpm exec playwright install
+```
+
+## Continuous integration
+
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
+
+- **PHP 8.1, 8.2, 8.3, 8.4**: `composer install`, `composer lint`, `composer analyse`, WordPress PHPUnit test library install, SQLite WordPress test environment setup with `bin/setup-wp-test-env.sh`, and `composer test`.
+- **JS / React (Node 22)**: `pnpm install --frozen-lockfile`, `pnpm run typecheck`, `pnpm run lint:js`, `pnpm test`, and `pnpm run build`.
+- **Playwright E2E**: assembles a disposable WordPress + WooCommerce + SQLite site, activates the plugin through a symlink, starts a PHP server, and runs `pnpm run test:e2e` against it.
+
+### Clone-to-verify checklist
+
+```bash
+git clone git@github.com/the-ibis-head/wc-plugin-boilerplate.git
+cd wc-plugin-boilerplate
+
+composer install
+pnpm install --frozen-lockfile
+pnpm run build
+
+# If the repo is symlinked into a Studio site, the site root is detected automatically.
+# Otherwise point PHPUnit at a WordPress installation:
+WP_TESTS_ABSPATH="$HOME/Studio/wc-plugin-boilerplate-dev" composer verify
 ```
 
 ## Plugin behavior reference
@@ -323,6 +369,10 @@ Output:
 WC Plugin Boilerplate 0.1.0
 Modules: pricing, payments, inventory, admin, rest, cli
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
