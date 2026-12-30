@@ -1,0 +1,101 @@
+<?php
+/**
+ * Tests for the plugin bootstrap.
+ *
+ * @package ThothProcess
+ */
+
+namespace ThothProcess\Tests\Unit;
+
+use ThothProcess\Plugin;
+use WP_REST_Request;
+use WP_UnitTestCase;
+
+/**
+ * Covers plugin bootstrap, module hooks, REST route, activation and deactivation.
+ */
+final class PluginTest extends WP_UnitTestCase {
+
+	/**
+	 * The plugin constants and main classes are loaded.
+	 */
+	public function test_plugin_is_loaded(): void {
+		$this->assertTrue( defined( 'WC_PLUGIN_BOILERPLATE_VERSION' ) );
+		$this->assertTrue( class_exists( Plugin::class ) );
+		$this->assertTrue( class_exists( 'WooCommerce' ) );
+	}
+
+	/**
+	 * Every requested module is registered with exactly one class.
+	 */
+	public function test_modules_are_registered(): void {
+		$modules = Plugin::modules();
+
+		$this->assertSame(
+			array( 'pricing', 'payments', 'inventory', 'admin', 'rest', 'cli' ),
+			array_keys( $modules )
+		);
+
+		foreach ( $modules as $module_class ) {
+			$this->assertTrue( class_exists( $module_class ), $module_class );
+		}
+	}
+
+	/**
+	 * Each module class lives in its own file under src/Modules.
+	 */
+	public function test_each_module_file_contains_one_class(): void {
+		$module_dir = dirname( __DIR__, 2 ) . '/src/Modules';
+		$files      = glob( $module_dir . '/*.php' );
+
+		$this->assertIsArray( $files );
+		$this->assertCount( 6, $files );
+
+		foreach ( $files as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin file, not a remote URL.
+			$contents = (string) file_get_contents( $file );
+			$count    = preg_match_all( '/^(?:final\s+|abstract\s+)?class\s+\w+/m', $contents );
+
+			$this->assertSame( 1, $count, basename( $file ) );
+		}
+	}
+
+	/**
+	 * Core module hooks are attached.
+	 */
+	public function test_module_hooks_are_registered(): void {
+		$this->assertNotFalse( has_action( 'woocommerce_before_calculate_totals' ) );
+		$this->assertNotFalse( has_filter( 'woocommerce_payment_gateways' ) );
+		$this->assertNotFalse( has_action( 'woocommerce_reduce_order_stock' ) );
+		$this->assertNotFalse( has_action( 'rest_api_init' ) );
+	}
+
+	/**
+	 * REST status route returns plugin metadata.
+	 */
+	public function test_rest_status_route(): void {
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wc-plugin-boilerplate/v1/status' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				'plugin'  => 'wc-plugin-boilerplate',
+				'version' => WC_PLUGIN_BOILERPLATE_VERSION,
+				'modules' => array( 'pricing', 'payments', 'inventory', 'admin', 'rest', 'cli' ),
+			),
+			$response->get_data()
+		);
+	}
+
+	/**
+	 * Activation stores the version and deactivation clears the status transient.
+	 */
+	public function test_activation_and_deactivation_hooks(): void {
+		Plugin::activate();
+		$this->assertSame( WC_PLUGIN_BOILERPLATE_VERSION, get_option( 'wc_plugin_boilerplate_version' ) );
+
+		set_transient( 'wc_plugin_boilerplate_status', 'cached', 60 );
+		Plugin::deactivate();
+		$this->assertFalse( get_transient( 'wc_plugin_boilerplate_status' ) );
+	}
+}
