@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pinned TypeScript to the 6.x line for compatibility with `@wordpress/scripts` ESLint tooling.
 - Formatted the React admin source to match the WordPress Prettier configuration.
+- Pinned Composer's platform PHP to 8.1.0 so `composer install` works across the PHP 8.1–8.4 CI matrix.
+
+### Fixed
+
+- PHPStan analysis no longer fails when `build/index.asset.php` has not been generated yet.
+- CI Playwright job copies its router into the WordPress root and pins PHP 8.4, matching the local Studio workflow.
 
 ## [0.1.0] - 2026-12-29
 

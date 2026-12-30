@@ -59,9 +59,9 @@ final class Admin {
 			return;
 		}
 
-		$asset_file = WC_PLUGIN_BOILERPLATE_DIR . 'build/index.asset.php';
+		$asset_file = realpath( WC_PLUGIN_BOILERPLATE_DIR . 'build/index.asset.php' );
 
-		if ( ! file_exists( $asset_file ) ) {
+		if ( false === $asset_file || ! is_readable( $asset_file ) ) {
 			return;
 		}
 

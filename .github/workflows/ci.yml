@@ -116,6 +116,13 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: mbstring, xml, curl, zip, gd, intl, mysqli, pdo_sqlite, sqlite3
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -165,6 +172,7 @@ jobs:
           curl -fsSL https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$WP_CLI"
           ln -s "$GITHUB_WORKSPACE" "$WP_DIR/wp-content/plugins/wc-plugin-boilerplate"
           cp "$GITHUB_WORKSPACE/tests/e2e/ci-auto-login.php" "$WP_DIR/wp-content/mu-plugins/ci-auto-login.php"
+          cp "$GITHUB_WORKSPACE/tests/e2e/router.php" "$WP_DIR/router.php"
 
           php -d memory_limit=512M "$WP_CLI" core install \
             --path="$WP_DIR" \
@@ -187,7 +195,7 @@ jobs:
           WP_DIR="$RUNNER_TEMP/wp-e2e"
           WP_URL="http://127.0.0.1:8888"
 
-          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8888 -t "$WP_DIR" "$GITHUB_WORKSPACE/tests/e2e/router.php" > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8888 -t "$WP_DIR" "$WP_DIR/router.php" > "$RUNNER_TEMP/php-server.log" 2>&1 &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
 
