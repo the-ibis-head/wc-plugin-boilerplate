@@ -123,6 +123,9 @@ jobs:
           coverage: none
           extensions: mbstring, xml, curl, zip, gd, intl, mysqli, pdo_sqlite, sqlite3
 
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 

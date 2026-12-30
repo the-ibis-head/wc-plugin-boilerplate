@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - PHPStan analysis no longer fails when `build/index.asset.php` has not been generated yet.
-- CI Playwright job copies its router into the WordPress root and pins PHP 8.4, matching the local Studio workflow.
+- CI Playwright job copies its router into the WordPress root, installs Composer dependencies (so the plugin autoloader is present), and pins PHP 8.4 to match the local Studio workflow.
 
 ## [0.1.0] - 2026-12-29
 
