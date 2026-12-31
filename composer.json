@@ -58,6 +58,9 @@
         ],
         "i18n": "wp i18n make-pot . languages/wc-plugin-boilerplate.pot --domain=wc-plugin-boilerplate --exclude=vendor,node_modules,build,tests",
         "test:install": "bash bin/install-wp-tests.sh 7.2.0",
-        "test:env": "bash bin/setup-wp-test-env.sh /tmp/wp-test"
+        "test:env": "bash bin/setup-wp-test-env.sh /tmp/wp-test",
+        "post-create-project-cmd": [
+            "@php bin/scaffold-plugin.php"
+        ]
     }
 }
