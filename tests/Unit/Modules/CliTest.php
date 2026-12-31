@@ -24,6 +24,28 @@ final class CliTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Status data contains the plugin metadata and modules.
+	 */
+	public function test_get_status_data_returns_plugin_metadata(): void {
+		$cli  = new Cli();
+		$data = $cli->get_status_data();
+
+		$this->assertSame( 'wc-plugin-boilerplate', $data['plugin'] );
+		$this->assertSame( WC_PLUGIN_BOILERPLATE_VERSION, $data['version'] );
+		$this->assertSame( array( 'pricing', 'payments', 'inventory', 'admin', 'rest', 'cli' ), $data['modules'] );
+	}
+
+	/**
+	 * Status data can be filtered by module slug.
+	 */
+	public function test_get_status_data_filters_modules(): void {
+		$cli  = new Cli();
+		$data = $cli->get_status_data( array( 'payments', 'cli' ) );
+
+		$this->assertSame( array( 'payments', 'cli' ), $data['modules'] );
+	}
+
+	/**
 	 * Registering outside WP-CLI is a safe no-op.
 	 */
 	public function test_register_is_safe_without_wp_cli(): void {
