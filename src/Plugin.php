@@ -23,6 +23,11 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
+	 * Plugin version.
+	 */
+	public const VERSION = '0.1.0';
+
+	/**
 	 * Option name storing the installed plugin version.
 	 */
 	private const VERSION_OPTION = 'wc_plugin_boilerplate_version';
@@ -128,7 +133,7 @@ final class Plugin {
 			);
 		}
 
-		update_option( self::VERSION_OPTION, WC_PLUGIN_BOILERPLATE_VERSION );
+		update_option( self::VERSION_OPTION, self::VERSION );
 
 		if ( false === get_option( 'wc_plugin_boilerplate_activated_at', false ) ) {
 			add_option( 'wc_plugin_boilerplate_activated_at', time() );

@@ -40,5 +40,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vitest unit tests and Playwright end-to-end tests.
 - Composer and pnpm lockfiles.
 
-[Unreleased]: https://github.com/the-ibis-head/wc-plugin-boilerplate/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/the-ibis-head/wc-plugin-boilerplate/releases/tag/v0.1.0
+[Unreleased]: https://github.com/the-ibis-head/wc-plugin-boilerplate/commits/main

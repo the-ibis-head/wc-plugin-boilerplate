@@ -22,7 +22,13 @@ final class PluginTest extends WP_UnitTestCase {
 	 * The plugin constants and main classes are loaded.
 	 */
 	public function test_plugin_is_loaded(): void {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+		$plugin_data = get_plugin_data( WC_PLUGIN_BOILERPLATE_FILE, false, false );
+
 		$this->assertTrue( defined( 'WC_PLUGIN_BOILERPLATE_VERSION' ) );
+		$this->assertSame( Plugin::VERSION, WC_PLUGIN_BOILERPLATE_VERSION );
+		$this->assertSame( Plugin::VERSION, $plugin_data['Version'] );
 		$this->assertTrue( class_exists( Plugin::class ) );
 		$this->assertTrue( class_exists( 'WooCommerce' ) );
 	}

@@ -19,7 +19,6 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'WC_PLUGIN_BOILERPLATE_VERSION', '0.1.0' );
 define( 'WC_PLUGIN_BOILERPLATE_FILE', __FILE__ );
 define( 'WC_PLUGIN_BOILERPLATE_DIR', plugin_dir_path( __FILE__ ) );
 define( 'WC_PLUGIN_BOILERPLATE_URL', plugin_dir_url( __FILE__ ) );
@@ -40,6 +39,8 @@ if ( ! file_exists( $wc_plugin_boilerplate_autoloader ) ) {
 }
 
 require_once $wc_plugin_boilerplate_autoloader;
+
+define( 'WC_PLUGIN_BOILERPLATE_VERSION', \ThothProcess\Plugin::VERSION );
 
 register_activation_hook( __FILE__, array( \ThothProcess\Plugin::class, 'activate' ) );
 register_deactivation_hook( __FILE__, array( \ThothProcess\Plugin::class, 'deactivate' ) );
