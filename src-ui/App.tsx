@@ -32,9 +32,17 @@ function StatusPanel() {
 				</Button>
 			</CardHeader>
 			<CardContent>
-				{ isPending && <p>Loading status…</p> }
+				{ isPending && (
+					<p role="status" aria-live="polite">
+						Loading status…
+					</p>
+				) }
 				{ isError && (
-					<p role="alert" className="text-destructive">
+					<p
+						role="alert"
+						aria-live="assertive"
+						className="text-destructive"
+					>
 						Failed to load status:{ ' ' }
 						{ error instanceof Error
 							? error.message

@@ -36,6 +36,20 @@ describe( 'App', () => {
 		} );
 	} );
 
+	it( 'renders an empty state when no modules are registered', async () => {
+		mockedApiFetch.mockResolvedValue( {
+			plugin: 'wc-plugin-boilerplate',
+			version: '0.1.0',
+			modules: [],
+		} );
+
+		render( <App /> );
+
+		expect(
+			await screen.findByText( 'No modules registered.' )
+		).toBeInTheDocument();
+	} );
+
 	it( 'renders an error message when the REST request fails', async () => {
 		mockedApiFetch.mockRejectedValue( new Error( 'Request failed' ) );
 

@@ -25,6 +25,14 @@ type ModulesTableProps = {
 export function ModulesTable( { data }: ModulesTableProps ) {
 	const table = useTable( { features, columns, data } );
 
+	if ( data.length === 0 ) {
+		return (
+			<p className="text-sm text-muted-foreground">
+				No modules registered.
+			</p>
+		);
+	}
+
 	return (
 		<table className="w-full border-collapse text-left text-sm">
 			<thead>
