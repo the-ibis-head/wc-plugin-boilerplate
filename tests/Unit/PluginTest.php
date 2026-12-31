@@ -136,6 +136,24 @@ final class PluginTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Missing WooCommerce notice is only rendered for users who can activate plugins.
+	 */
+	public function test_missing_woocommerce_notice_checks_capability(): void {
+		wp_set_current_user( 0 );
+		ob_start();
+		Plugin::render_missing_woocommerce_notice();
+		$this->assertSame( '', (string) ob_get_clean() );
+
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $user_id );
+		ob_start();
+		Plugin::render_missing_woocommerce_notice();
+		$output = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'WC Plugin Boilerplate requires WooCommerce', $output );
+	}
+
+	/**
 	 * Activation stores the version and deactivation clears the status transient.
 	 */
 	public function test_activation_and_deactivation_hooks(): void {
