@@ -83,11 +83,11 @@ final class Admin implements ModuleInterface {
 			true
 		);
 
-		$style_file = WC_PLUGIN_BOILERPLATE_DIR . 'build/index.css';
+		$style_file = realpath( WC_PLUGIN_BOILERPLATE_DIR . 'build/index.css' );
 
-		if ( file_exists( $style_file ) ) {
+		if ( false !== $style_file && is_readable( $style_file ) ) {
 			wp_enqueue_style(
-				'wc-plugin-boilerplate-admin',
+				'wc-plugin-boilerplate-admin-style',
 				WC_PLUGIN_BOILERPLATE_URL . 'build/index.css',
 				array(),
 				$version
@@ -112,15 +112,29 @@ final class Admin implements ModuleInterface {
 				WC_PLUGIN_BOILERPLATE_VERSION
 			)
 		) . '</p>';
-		echo '<h2>' . esc_html__( 'Modules', 'wc-plugin-boilerplate' ) . '</h2>';
-		echo '<ul>';
+		if ( ! $this->has_admin_assets() ) {
+			echo '<h2>' . esc_html__( 'Modules', 'wc-plugin-boilerplate' ) . '</h2>';
+			echo '<ul>';
 
-		foreach ( array_keys( Plugin::modules() ) as $module ) {
-			echo '<li>' . esc_html( ucfirst( $module ) ) . '</li>';
+			foreach ( array_keys( Plugin::modules() ) as $module ) {
+				echo '<li>' . esc_html( ucfirst( $module ) ) . '</li>';
+			}
+
+			echo '</ul>';
 		}
 
-		echo '</ul>';
 		echo '<div id="wc-plugin-boilerplate-root"></div>';
 		echo '</div>';
+	}
+
+	/**
+	 * Whether the compiled React admin assets are available.
+	 *
+	 * @return bool
+	 */
+	private function has_admin_assets(): bool {
+		$asset_file = realpath( WC_PLUGIN_BOILERPLATE_DIR . 'build/index.asset.php' );
+
+		return false !== $asset_file && is_readable( $asset_file );
 	}
 }
