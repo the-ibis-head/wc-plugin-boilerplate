@@ -7,6 +7,7 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
 use ThothProcess\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -14,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers the WordPress admin screen for the plugin.
  */
-final class Admin {
+final class Admin implements ModuleInterface {
 
 	/**
 	 * Hook suffix of the plugin admin page.

@@ -7,6 +7,7 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
 use ThothProcess\Plugin;
 
 defined( 'ABSPATH' ) || exit;
@@ -14,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers WP-CLI commands for the plugin.
  */
-final class Cli {
+final class Cli implements ModuleInterface {
 
 	/**
 	 * Register the module's hooks.

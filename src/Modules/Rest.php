@@ -7,6 +7,7 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
 use ThothProcess\Plugin;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -16,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Registers the plugin's REST API routes.
  */
-final class Rest {
+final class Rest implements ModuleInterface {
 
 	/**
 	 * Register the module's hooks.

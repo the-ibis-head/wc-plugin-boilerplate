@@ -7,12 +7,14 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Registers inventory-related WooCommerce hooks.
  */
-final class Inventory {
+final class Inventory implements ModuleInterface {
 
 	/**
 	 * Register the module's hooks.

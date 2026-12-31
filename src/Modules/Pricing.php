@@ -7,12 +7,14 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Registers pricing-related WooCommerce hooks.
  */
-final class Pricing {
+final class Pricing implements ModuleInterface {
 
 	/**
 	 * Register the module's hooks.

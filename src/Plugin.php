@@ -7,6 +7,7 @@
 
 namespace ThothProcess;
 
+use ThothProcess\Contracts\ModuleInterface;
 use ThothProcess\Modules\Admin;
 use ThothProcess\Modules\Cli;
 use ThothProcess\Modules\Inventory;
@@ -36,10 +37,10 @@ final class Plugin {
 	/**
 	 * Module class names, keyed by module slug.
 	 *
-	 * @return array<string, class-string>
+	 * @return array<string, class-string<ModuleInterface>>
 	 */
 	public static function modules(): array {
-		return array(
+		$modules = array(
 			'pricing'   => Pricing::class,
 			'payments'  => Payments::class,
 			'inventory' => Inventory::class,
@@ -47,6 +48,13 @@ final class Plugin {
 			'rest'      => Rest::class,
 			'cli'       => Cli::class,
 		);
+
+		/**
+		 * Filter the modules registered by WC Plugin Boilerplate.
+		 *
+		 * @param array<string, class-string<ModuleInterface>> $modules Module classes keyed by slug.
+		 */
+		return (array) apply_filters( 'wc_plugin_boilerplate_modules', $modules );
 	}
 
 	/**
@@ -87,6 +95,14 @@ final class Plugin {
 	 */
 	private function register_modules(): void {
 		foreach ( self::modules() as $module_class ) {
+			if (
+				! is_string( $module_class )
+				|| ! class_exists( $module_class )
+				|| ! is_subclass_of( $module_class, ModuleInterface::class )
+			) {
+				continue;
+			}
+
 			$module = new $module_class();
 			$module->register();
 		}

@@ -7,12 +7,14 @@
 
 namespace ThothProcess\Modules;
 
+use ThothProcess\Contracts\ModuleInterface;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Registers payment gateway hooks.
  */
-final class Payments {
+final class Payments implements ModuleInterface {
 
 	/**
 	 * Register the module's hooks.

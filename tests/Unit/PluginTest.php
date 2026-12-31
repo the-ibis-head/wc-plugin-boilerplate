@@ -7,7 +7,9 @@
 
 namespace ThothProcess\Tests\Unit;
 
+use ThothProcess\Contracts\ModuleInterface;
 use ThothProcess\Plugin;
+use ThothProcess\Tests\Support\DummyModule;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -38,7 +40,26 @@ final class PluginTest extends WP_UnitTestCase {
 
 		foreach ( $modules as $module_class ) {
 			$this->assertTrue( class_exists( $module_class ), $module_class );
+			$this->assertTrue( is_subclass_of( $module_class, ModuleInterface::class ), $module_class );
 		}
+	}
+
+	/**
+	 * Modules can be added or removed through the modules filter.
+	 */
+	public function test_modules_filter_can_extend_registry(): void {
+		$callback = static function ( array $modules ): array {
+			$modules['dummy'] = DummyModule::class;
+
+			return $modules;
+		};
+
+		add_filter( 'wc_plugin_boilerplate_modules', $callback );
+		$modules = Plugin::modules();
+		remove_filter( 'wc_plugin_boilerplate_modules', $callback );
+
+		$this->assertArrayHasKey( 'dummy', $modules );
+		$this->assertSame( DummyModule::class, $modules['dummy'] );
 	}
 
 	/**
