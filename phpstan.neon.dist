@@ -6,6 +6,8 @@ parameters:
 	phpVersion: 80100
 	bootstrapFiles:
 		- tests/phpstan/bootstrap.php
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-stubs.php
+		- vendor/php-stubs/woocommerce-stubs/woocommerce-packages-stubs.php
 	paths:
 		- src
 		- wc-plugin-boilerplate.php

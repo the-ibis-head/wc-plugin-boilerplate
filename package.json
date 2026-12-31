@@ -5,8 +5,8 @@
   "packageManager": "pnpm@12.31.0",
   "description": "Frontend tooling for the WC Plugin Boilerplate WordPress plugin.",
   "scripts": {
-    "build": "wp-scripts build --webpack-src-dir=src-ui --output-path=build",
-    "start": "wp-scripts start --webpack-src-dir=src-ui --output-path=build",
+    "build": "wp-scripts build src-ui/index.tsx src-ui/payment-method-example.js --output-path=build",
+    "start": "wp-scripts start src-ui/index.tsx src-ui/payment-method-example.js --output-path=build",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
