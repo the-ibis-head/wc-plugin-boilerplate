@@ -92,9 +92,36 @@ final class PluginTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * REST status route returns plugin metadata.
+	 * REST health route is public.
+	 */
+	public function test_rest_health_route_is_public(): void {
+		wp_set_current_user( 0 );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wc-plugin-boilerplate/v1/health' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( array( 'status' => 'ok' ), $response->get_data() );
+	}
+
+	/**
+	 * REST status route requires manage_woocommerce.
+	 */
+	public function test_rest_status_route_requires_capability(): void {
+		wp_set_current_user( 0 );
+		$response = rest_do_request( new WP_REST_Request( 'GET', '/wc-plugin-boilerplate/v1/status' ) );
+
+		$this->assertSame( 401, $response->get_status() );
+	}
+
+	/**
+	 * REST status route returns plugin metadata to an administrator.
 	 */
 	public function test_rest_status_route(): void {
+		$user_id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$user    = get_user_by( 'id', $user_id );
+		$this->assertNotFalse( $user );
+		$user->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $user_id );
+
 		$response = rest_do_request( new WP_REST_Request( 'GET', '/wc-plugin-boilerplate/v1/status' ) );
 
 		$this->assertSame( 200, $response->get_status() );

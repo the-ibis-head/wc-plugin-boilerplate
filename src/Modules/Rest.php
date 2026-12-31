@@ -36,7 +36,39 @@ final class Rest implements ModuleInterface {
 			array(
 				'methods'             => 'GET',
 				'callback'            => array( $this, 'get_status' ),
+				'permission_callback' => array( $this, 'can_manage_woocommerce' ),
+			)
+		);
+
+		register_rest_route(
+			'wc-plugin-boilerplate/v1',
+			'/health',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_health' ),
 				'permission_callback' => '__return_true',
+			)
+		);
+	}
+
+	/**
+	 * Whether the current user can view plugin status details.
+	 *
+	 * @return bool
+	 */
+	public function can_manage_woocommerce(): bool {
+		return current_user_can( 'manage_woocommerce' );
+	}
+
+	/**
+	 * Return public health information.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_health(): WP_REST_Response {
+		return rest_ensure_response(
+			array(
+				'status' => 'ok',
 			)
 		);
 	}
