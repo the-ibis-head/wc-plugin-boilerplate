@@ -9,17 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- GitHub Actions CI workflow for PHP linting, static analysis, WP-PHPUnit tests, JS/React linting, typechecking, Vitest, production builds, and Playwright end-to-end tests.
+- GitHub Actions CI workflow for PHP linting, static analysis, WP-PHPUnit tests (PHP 8.1–8.5), JS/React linting, typechecking, Vitest, production builds, and Playwright end-to-end tests.
 - `composer verify` command to run all local linting, analysis, unit tests, JS checks, and the production build.
+- `composer test:install`, `composer test:env`, and `composer i18n` helper scripts.
 - `bin/setup-wp-test-env.sh` helper to assemble a disposable WordPress + WooCommerce + SQLite environment matching WordPress Studio.
-- `CHANGELOG.md`, `CONTRIBUTING.md`, pull request template, and YAML issue forms.
-- `README.md` with setup, development, and WordPress Studio CLI instructions.
+- `ThothProcess\Contracts\ModuleInterface` and the filterable `wc_plugin_boilerplate_modules` registry.
+- Reusable payment gateway layer: `AbstractGateway`, `ExampleGateway`, `ExampleGatewayBlocks`, WooCommerce Blocks checkout script, gateway test helpers, and example gateway tests.
+- Public REST health endpoint at `GET /wp-json/wc-plugin-boilerplate/v1/health`.
+- WP-CLI status module filtering and `--format=json`.
+- `uninstall.php` cleanup for plugin metadata while preserving WooCommerce gateway settings.
+- Composer `create-project` scaffolding via `bin/scaffold-plugin.php` with header, namespace, prefix, slug, JSON, and PHPCS/PHPStan updates.
+- `LICENSE` (GPL-2.0), `CHANGELOG.md`, `CONTRIBUTING.md`, README payment-gateway and scaffolding guides, pull request template, and YAML issue forms.
+- Expanded PHPUnit and Vitest coverage for modules, authentication, gateways, uninstall, and UI states.
 
 ### Changed
 
-- Pinned TypeScript to the 6.x line for compatibility with `@wordpress/scripts` ESLint tooling.
-- Formatted the React admin source to match the WordPress Prettier configuration.
-- Pinned Composer's platform PHP to 8.1.0 so `composer install` works across the PHP 8.1–8.4 CI matrix.
+- REST `/status` now requires the `manage_woocommerce` capability; `/health` is public.
+- Admin uses a distinct style handle and only renders the PHP module list when compiled React assets are missing.
+- Plugin version is defined once in `Plugin::VERSION`.
+- TypeScript is pinned to the 6.x line for compatibility with `@wordpress/scripts` ESLint tooling.
+- React admin source is formatted to match the WordPress Prettier configuration.
+- Composer's platform PHP is pinned to 8.1.0 so `composer install` works across the PHP 8.1–8.5 CI matrix.
+- CI now includes PHP 8.5, validates Composer configuration, caches Composer downloads, and uploads Playwright artifacts on failure.
 
 ### Fixed
 

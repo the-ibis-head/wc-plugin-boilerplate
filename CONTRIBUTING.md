@@ -4,7 +4,7 @@ Thanks for helping improve WC Plugin Boilerplate!
 
 ## Requirements
 
-- PHP 8.1 or newer
+- PHP 8.1 or newer (CI runs 8.1, 8.2, 8.3, 8.4, and 8.5)
 - Composer 2
 - Node.js 20 or newer
 - pnpm (the repository uses `pnpm-lock.yaml`; **npm ci is not supported**)
@@ -49,6 +49,10 @@ composer lint
 composer lint:fix
 composer analyse
 composer test
+composer test:install
+composer test:env
+composer i18n
+composer verify
 
 pnpm run typecheck
 pnpm run lint:js
@@ -86,6 +90,26 @@ WP_TESTS_ABSPATH=/tmp/wp-test composer test
 ```
 
 The PHPUnit bootstrap uses a dedicated SQLite database at `tests/.phpunit.sqlite`; it does not modify your Studio site database.
+
+### Payment gateway development
+
+See the **Building a payment gateway** section in [README.md](README.md#building-a-payment-gateway) for the full guide. The short version:
+
+1. Copy `src/Gateways/ExampleGateway.php` to a new gateway class under `src/Gateways/`.
+2. Add it to `Payments::GATEWAYS` in `src/Modules/Payments.php`.
+3. If the gateway needs block checkout support, copy `src/Gateways/Blocks/ExampleGatewayBlocks.php` and add a Blocks entry script under `src-ui/`.
+4. Add tests under `tests/Unit/Gateways/` using `tests/Support/GatewayTestCase.php`.
+5. Run `composer verify` and `pnpm run test:e2e`.
+
+### Creating a derived plugin
+
+Use Composer's create-project flow to copy this boilerplate and run the scaffolder:
+
+```bash
+composer create-project thothprocess/wc-plugin-boilerplate my-plugin
+```
+
+See [README.md](README.md#creating-a-new-plugin-from-this-boilerplate) for the available options and environment variables.
 
 ### Playwright requirements
 

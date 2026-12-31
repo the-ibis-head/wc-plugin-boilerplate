@@ -21,7 +21,7 @@ The plugin uses the `ThothProcess` PHP namespace, Composer PSR-4 autoloading, Wo
 - Composer 2
 - Node.js 20 or newer
 - pnpm (required — the repository uses `pnpm-lock.yaml`)
-- WordPress Studio and the Studio CLI for the local site workflow below
+- WordPress Studio and the Studio CLI (optional, for the local site workflow below)
 
 ## Project structure
 
@@ -29,24 +29,42 @@ The plugin uses the `ThothProcess` PHP namespace, Composer PSR-4 autoloading, Wo
 wc-plugin-boilerplate/
 ├── wc-plugin-boilerplate.php       # Plugin header, constants, autoloader, activation/deactivation hooks
 ├── src/
-│   ├── Plugin.php                  # Bootstrap and module registry
+│   ├── Contracts/
+│   │   └── ModuleInterface.php     # Module contract (register(): void)
+│   ├── Gateways/
+│   │   ├── AbstractGateway.php     # Shared gateway settings, API, logging, refunds, webhooks
+│   │   ├── ExampleGateway.php      # Copyable example gateway
+│   │   └── Blocks/
+│   │       └── ExampleGatewayBlocks.php  # WooCommerce Blocks checkout integration
+│   ├── Plugin.php                  # Bootstrap, version, module registry
 │   └── Modules/
 │       ├── Admin.php
 │       ├── Cli.php
 │       ├── Inventory.php
-│       ├── Payments.php
+│       ├── Payments.php            # Gateway registry + Blocks registration
 │       ├── Pricing.php
 │       └── Rest.php
-├── src-ui/                          # React/TypeScript admin app
+├── src-ui/                          # React/TypeScript admin app + Blocks payment method script
 ├── tests/
-│   ├── Unit/PluginTest.php         # WP-PHPUnit tests
+│   ├── Support/
+│   │   ├── DummyModule.php         # Test module fixture
+│   │   └── GatewayTestCase.php     # Order/HTTP/webhook helpers for gateway tests
+│   ├── Unit/
+│   │   ├── PluginTest.php          # Bootstrap, registry, REST, activation tests
+│   │   ├── UninstallTest.php       # Uninstall cleanup tests
+│   │   ├── Gateways/ExampleGatewayTest.php
+│   │   └── Modules/                # Admin, Cli, Inventory, Payments, Pricing tests
 │   └── e2e/
 │       ├── admin.spec.ts           # Playwright tests
 │       ├── ci-auto-login.php       # CI-only Studio auto-login emulation
-│       └── router.php              # PHP built-in server router for CI
+│       └── router.php              # Router copied into WP root by CI
 ├── bin/
 │   ├── install-wp-tests.sh         # Installs the WP PHPUnit test library
-│   └── setup-wp-test-env.sh        # Builds a disposable WP + WooCommerce + SQLite environment
+│   ├── setup-wp-test-env.sh        # Builds disposable WP + WC + SQLite site
+│   └── scaffold-plugin.php         # Composer post-create-project-cmd scaffolder
+├── uninstall.php                   # Removes plugin metadata; keeps gateway settings
+├── LICENSE                           # GPL-2.0
+├── languages/                       # Translation files
 ├── .github/
 │   ├── workflows/ci.yml            # GitHub Actions (PHP, JS/React, Playwright E2E)
 │   ├── ISSUE_TEMPLATE/             # YAML issue forms
@@ -219,6 +237,9 @@ Do not add a trailing slash to the symlink path when removing it.
 | `composer analyse` | Run PHPStan level 6 with WordPress and WP-CLI stubs |
 | `composer test` | Run the WP-PHPUnit test suite |
 | `composer verify` | Run all PHP checks plus JS typecheck, ESLint, Vitest, and the production build |
+| `composer test:install` | Install the WordPress 7.2.0 PHPUnit test library |
+| `composer test:env` | Build a disposable WordPress + WooCommerce + SQLite site at `/tmp/wp-test` |
+| `composer i18n` | Generate `languages/wc-plugin-boilerplate.pot` (requires `wp` CLI) |
 
 `composer verify` expects `pnpm install --frozen-lockfile` to have been run first, and requires a WordPress installation for PHPUnit (see below).
 
@@ -288,8 +309,8 @@ WP_BASE_URL=http://localhost:8881 pnpm run test:e2e
 
 The e2e tests verify:
 
-- `GET /wp-json/wc-plugin-boilerplate/v1/status` returns the expected plugin metadata.
-- The React app mounts on the **WooCommerce → WC Plugin Boilerplate** admin page and renders the module table.
+- `GET /wp-json/wc-plugin-boilerplate/v1/health` responds publicly with `{ "status": "ok" }`.
+- The React app mounts on the **WooCommerce → WC Plugin Boilerplate** admin page, renders the module table, and can call the authenticated `/status` REST endpoint.
 
 Install Playwright browsers if needed:
 
@@ -301,9 +322,9 @@ pnpm exec playwright install
 
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
 
-- **PHP 8.1, 8.2, 8.3, 8.4**: `composer install`, `composer lint`, `composer analyse`, WordPress PHPUnit test library install, SQLite WordPress test environment setup with `bin/setup-wp-test-env.sh`, and `composer test`.
+- **PHP 8.1, 8.2, 8.3, 8.4, 8.5**: `composer validate`, `composer install`, `composer lint`, `composer analyse`, WordPress PHPUnit test library install, SQLite WordPress test environment setup with `bin/setup-wp-test-env.sh`, and `composer test`.
 - **JS / React (Node 22)**: `pnpm install --frozen-lockfile`, `pnpm run typecheck`, `pnpm run lint:js`, `pnpm test`, and `pnpm run build`.
-- **Playwright E2E**: assembles a disposable WordPress + WooCommerce + SQLite site, activates the plugin through a symlink, starts a PHP server, and runs `pnpm run test:e2e` against it.
+- **Playwright E2E**: assembles a disposable WordPress + WooCommerce + SQLite site, installs Composer and JS dependencies, activates the plugin through a symlink, starts a PHP server, runs `pnpm run test:e2e`, and uploads test artifacts on failure.
 
 ### Clone-to-verify checklist
 
@@ -318,6 +339,237 @@ pnpm run build
 # If the repo is symlinked into a Studio site, the site root is detected automatically.
 # Otherwise point PHPUnit at a WordPress installation:
 WP_TESTS_ABSPATH="$HOME/Studio/wc-plugin-boilerplate-dev" composer verify
+```
+
+## Creating a new plugin from this boilerplate
+
+This repository doubles as a Composer project template. Creating a new project runs `bin/scaffold-plugin.php` through Composer's `post-create-project-cmd` hook.
+
+```bash
+composer create-project thothprocess/wc-plugin-boilerplate acme-payments
+```
+
+If the package is not published on Packagist yet, configure a Composer repository that points at this Git repository (or a local path repository) and then run `composer create-project`.
+
+The scaffolder prompts for values in an interactive terminal. It also supports these CLI options when run directly (`php bin/scaffold-plugin.php --name="Acme Payments" ...`) and the matching environment variables for non-interactive runs:
+
+| Option | Environment variable | Default |
+| --- | --- | --- |
+| `--name` | `PLUGIN_NAME` | Title-cased target directory name |
+| `--slug` | `PLUGIN_SLUG` | Kebab-cased target directory name |
+| `--namespace` | `PLUGIN_NAMESPACE` | PascalCase version of the slug |
+| `--prefix` | `PLUGIN_PREFIX` | Slug with `-` replaced by `_` |
+| `--vendor` | `PLUGIN_VENDOR` | Lowercase namespace with non-alphanumerics removed |
+| `--author` | `PLUGIN_AUTHOR` | Plugin name |
+| `--description` | `PLUGIN_DESCRIPTION` | `A modular WooCommerce integration plugin for WordPress.` |
+
+Example non-interactive scaffold:
+
+```bash
+PLUGIN_NAME="Acme Payments" \
+PLUGIN_SLUG="acme-payments" \
+PLUGIN_NAMESPACE='Acme\Payments' \
+PLUGIN_PREFIX="acme_payments" \
+PLUGIN_VENDOR="acme" \
+PLUGIN_AUTHOR="Acme Corp" \
+PLUGIN_DESCRIPTION="Acme payment gateway plugin." \
+composer create-project thothprocess/wc-plugin-boilerplate acme-payments
+```
+
+The scaffolder updates:
+
+- The plugin header, main plugin file name (`wc-plugin-boilerplate.php` → `<slug>.php`), and `Plugin::VERSION` usage
+- PHP namespace `ThothProcess` → the new namespace, including Composer PSR-4 mappings (with correct JSON escaping)
+- Constants `WC_PLUGIN_BOILERPLATE_*` → `<UPPER_PREFIX>_*`
+- Function/option/hook prefixes `wc_plugin_boilerplate` → `<prefix>`
+- Text domain, REST namespace, admin page slug, CSS class, and React mount ID via the slug
+- `composer.json` package name, `package.json` name, GitHub URLs, PHPCS prefix rules, PHPStan bootstrap, tests, README, AGENTS.md, and CHANGELOG
+- It runs `composer dump-autoload` unless `--skip-composer` is passed
+
+Modules can also be added or removed at runtime with the `wc_plugin_boilerplate_modules` filter because every module implements `ThothProcess\Contracts\ModuleInterface`.
+
+## Building a payment gateway
+
+The plugin ships a working example gateway to copy:
+
+| File | Purpose |
+| --- | --- |
+| `src/Gateways/AbstractGateway.php` | Shared `WC_Payment_Gateway` base: settings fields, secret-redacting logger, `complete_payment()`, `fail_payment()`, refund wrapper, HMAC webhook verification, and webhook endpoint |
+| `src/Gateways/ExampleGateway.php` | Concrete example (`wc_plugin_boilerplate_example`) with test mode, API payment/refund requests, and `WC_Order` handling |
+| `src/Gateways/Blocks/ExampleGatewayBlocks.php` | WooCommerce Blocks `AbstractPaymentMethodType` integration |
+| `src/Modules/Payments.php` | Gateway registry, validation that classes extend `WC_Payment_Gateway`, and Blocks registration hook |
+| `src-ui/payment-method-example.js` | Block checkout script using `wc-blocks-registry` and `wc-settings` |
+| `tests/Support/GatewayTestCase.php` | Test helpers: order/product creation, HTTP mocking, webhook signing, settings |
+| `tests/Unit/Gateways/ExampleGatewayTest.php` | Example tests for registration, settings, payment success/failure, refunds, webhooks, log redaction, and Blocks data |
+
+### Step 1: Create your gateway class
+
+Copy `src/Gateways/ExampleGateway.php` to `src/Gateways/AcmeGateway.php` and update:
+
+1. The namespace if you are in a derived plugin.
+2. The class name and `ID`, for example `public const ID = 'acme_gateway';`.
+3. `get_default_title()` and `get_default_description()`.
+4. `request_payment()` to call your provider's API (use `wp_remote_post()` / `wp_safe_remote_post()`, check `is_wp_error()`, and validate HTTP status codes).
+5. `refund_order()` if the gateway supports refunds (`$this->supports = array( 'products', 'refunds' );`).
+6. Any additional settings fields by overriding `init_form_fields()`:
+
+```php
+public function init_form_fields(): void {
+	parent::init_form_fields();
+
+	$this->form_fields['api_url'] = array(
+		'title'   => __( 'API URL', 'wc-plugin-boilerplate' ),
+		'type'    => 'text',
+		'default' => 'https://api.example.com/',
+	);
+}
+```
+
+The inherited settings screen appears automatically under:
+
+**WooCommerce → Settings → Payments → Example Gateway**
+
+The settings option is stored as `woocommerce_<gateway-id>_settings` (for the example: `woocommerce_wc_plugin_boilerplate_example_settings`).
+
+### Step 2: Register the gateway
+
+Add your class to `Payments::GATEWAYS` in `src/Modules/Payments.php`:
+
+```php
+private const GATEWAYS = array(
+	ExampleGateway::class,
+	AcmeGateway::class,
+);
+```
+
+The module validates every class with `class_exists()` and `is_subclass_of( ..., WC_Payment_Gateway::class )` before adding it to WooCommerce's `woocommerce_payment_gateways` filter. The `wc_plugin_boilerplate_payment_gateways` filter can also add or replace gateways at runtime.
+
+### Step 3: Implement payment processing
+
+`AbstractGateway::process_payment()` validates the order and delegates to your `process_order( WC_Order $order )` method. Return WooCommerce's standard array:
+
+```php
+protected function process_order( WC_Order $order ): array {
+	$payment = $this->request_payment( $order );
+
+	if ( $payment instanceof WP_Error ) {
+		$this->fail_payment( $order, $payment->get_error_message() );
+		return array( 'result' => 'failure' );
+	}
+
+	$this->complete_payment( $order, $payment['transaction_id'], 'Payment completed.' );
+
+	return array(
+		'result'   => 'success',
+		'redirect' => $this->get_return_url( $order ),
+	);
+}
+```
+
+`complete_payment()` calls `WC_Order::payment_complete()` with the transaction ID, adds an order note, and empties the cart. `fail_payment()` updates the order status to `failed` with a safe reason.
+
+In test mode, `ExampleGateway` returns a fake `test_<order_id>` transaction ID without making an HTTP request so checkout can be tested end-to-end.
+
+### Step 4: Handle refunds (optional)
+
+Keep `refunds` in `$this->supports` and override `refund_order( WC_Order $order, float $amount, string $reason )`. Return `true` on success or a `WP_Error` on failure. The base class rejects refunds when `refunds` is not supported or the amount is not positive.
+
+### Step 5: Webhooks
+
+`AbstractGateway` automatically hooks:
+
+```php
+add_action( 'woocommerce_api_' . $this->id, array( $this, 'handle_webhook' ) );
+```
+
+The gateway's webhook URL is:
+
+```php
+WC()->api_request_url( ExampleGateway::ID );
+```
+
+The handler expects:
+
+- `X-WCPB-Signature` header containing `hash_hmac( 'sha256', $raw_payload, $webhook_secret )`
+- JSON body with:
+
+```json
+{
+  "event": "payment.succeeded",
+  "order_id": 123,
+  "transaction_id": "txn_123",
+  "amount": 10.00,
+  "currency": "USD"
+}
+```
+
+It returns:
+- `401` for a missing/invalid signature or unconfigured webhook secret
+- `400` for invalid JSON, missing transaction ID, or mismatched amount/currency
+- `404` for an unknown order
+- `200` for a completed payment or an already-processed duplicate
+
+Example test webhook:
+
+```bash
+WEBHOOK_URL="$(studio wp eval 'echo WC()->api_request_url( "wc_plugin_boilerplate_example" );')"
+WEBHOOK_SECRET="whsec_test_123"
+
+BODY='{"event":"payment.succeeded","order_id":123,"transaction_id":"txn_123","amount":10.00,"currency":"USD"}'
+SIGNATURE="$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" | awk '{print $2}')"
+
+curl -X POST "$WEBHOOK_URL" \
+  -H 'Content-Type: application/json' \
+  -H "X-WCPB-Signature: $SIGNATURE" \
+  --data "$BODY"
+```
+
+`process_webhook()` is public and testable without booting an HTTP request; `handle_webhook()` sends the JSON response through `wp_send_json()`.
+
+### Step 6: Add WooCommerce Blocks checkout support
+
+The classic checkout works with just the `WC_Payment_Gateway` subclass. For the block checkout, copy `src/Gateways/Blocks/ExampleGatewayBlocks.php` and:
+
+1. Change `$name` to match your gateway ID.
+2. Change `SCRIPT_HANDLE`.
+3. Load your block integration script's `build/<entry>.asset.php` and enqueue `build/<entry>.js`.
+4. Register the new Blocks class in `Payments::register_payment_method_types()`:
+
+```php
+public function register_payment_method_types( PaymentMethodRegistry $registry ): void {
+	$registry->register( new ExampleGatewayBlocks() );
+	$registry->register( new AcmeGatewayBlocks() );
+}
+```
+
+5. Copy `src-ui/payment-method-example.js` to a new entry file, change the gateway name, and add the entry to the `build` and `start` scripts in `package.json`:
+
+```json
+"build": "wp-scripts build src-ui/index.tsx src-ui/payment-method-example.js --output-path=build"
+```
+
+The Blocks integration registers dependencies on `wc-blocks-registry`, `wc-settings`, `wp-element`, `wp-html-entities`, and `wp-i18n`, and passes the gateway title, description, and supported features to the client script.
+
+### Step 7: Add gateway tests
+
+Use `Tests\Support\GatewayTestCase` and follow `tests/Unit/Gateways/ExampleGatewayTest.php`. At minimum test:
+
+1. The gateway class is returned by `Payments::register_gateways()`.
+2. Form fields include required settings.
+3. `is_available()` respects enabled state and credentials.
+4. `process_payment()` in test mode completes the order with the fake transaction ID.
+5. `process_payment()` handles API success, HTTP error, and `WP_Error`.
+6. Refunds succeed/fail as expected.
+7. Webhook signatures reject invalid payloads, accept valid payloads, validate amount/currency, and are idempotent.
+8. Log context redacts API secrets/tokens.
+9. The Blocks integration returns the expected payment method data.
+
+Example commands:
+
+```bash
+WP_TESTS_ABSPATH=/path/to/your/wordpress-site composer test
+pnpm test
+WP_BASE_URL=http://localhost:8881 pnpm run test:e2e
 ```
 
 ## Plugin behavior reference
@@ -343,6 +595,20 @@ WP_TESTS_ABSPATH="$HOME/Studio/wc-plugin-boilerplate-dev" composer verify
 
 ### REST API
 
+**Public health check:**
+
+```http
+GET /wp-json/wc-plugin-boilerplate/v1/health
+```
+
+Response:
+
+```json
+{"status":"ok"}
+```
+
+**Admin status (requires the `manage_woocommerce` capability):**
+
 ```http
 GET /wp-json/wc-plugin-boilerplate/v1/status
 ```
@@ -357,6 +623,8 @@ Response:
 }
 ```
 
+Unauthenticated requests to `/status` receive HTTP `401`.
+
 ### WP-CLI
 
 ```bash
@@ -369,6 +637,26 @@ Output:
 WC Plugin Boilerplate 0.1.0
 Modules: pricing, payments, inventory, admin, rest, cli
 ```
+
+JSON output and optional module filtering:
+
+```bash
+studio wp wc-plugin-boilerplate status payments --format=json
+```
+
+```json
+{"plugin":"wc-plugin-boilerplate","version":"0.1.0","modules":["payments"]}
+```
+
+### Uninstall behavior
+
+`uninstall.php` removes only plugin lifecycle metadata:
+
+- `wc_plugin_boilerplate_version`
+- `wc_plugin_boilerplate_activated_at`
+- the `wc_plugin_boilerplate_status` transient
+
+WooCommerce gateway settings such as `woocommerce_wc_plugin_boilerplate_example_settings` are intentionally preserved so merchant configuration is not lost.
 
 ## Contributing
 

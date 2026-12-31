@@ -39,6 +39,9 @@ pnpm run build
 | `composer analyse` | PHPStan level 6 with WordPress + WP-CLI stubs |
 | `composer test` | WP-PHPUnit suite with PHPUnit Polyfills |
 | `composer verify` | `lint`, `analyse`, `test`, JS typecheck, JS lint, Vitest, and production build |
+| `composer test:install` | Install WP PHPUnit test library 7.2.0 |
+| `composer test:env` | Build disposable WP + WooCommerce + SQLite site at `/tmp/wp-test` |
+| `composer i18n` | Generate POT file (requires `wp` CLI) |
 
 When running from the real Dropbox path, point PHPUnit at a WordPress installation:
 
@@ -89,34 +92,48 @@ The PHPUnit test database is `tests/.phpunit.sqlite`; it is separate from the St
 ```text
 wc-plugin-boilerplate.php       Plugin header, constants, autoload guard,
                                   activation/deactivation hooks, plugins_loaded
+uninstall.php                    Cleans plugin metadata, keeps gateway settings
 src/
-  Plugin.php                     Bootstrap, module registry, activate/deactivate
+  Contracts/ModuleInterface.php   Module contract: register(): void
+  Plugin.php                      Bootstrap, VERSION, filterable module registry,
+                                   activate/deactivate
+  Gateways/
+    AbstractGateway.php           Shared WC_Payment_Gateway base: settings,
+                                   payment completion/failure, refunds, logging,
+                                   HMAC webhook endpoint
+    ExampleGateway.php            Copyable concrete gateway (test mode + API)
+    Blocks/ExampleGatewayBlocks.php  WooCommerce Blocks payment method type
   Modules/
     Pricing.php                   woocommerce_before_calculate_totals
-    Payments.php                  woocommerce_payment_gateways
+    Payments.php                  woocommerce_payment_gateways + Blocks registry
     Inventory.php                 woocommerce_reduce_order_stock
     Admin.php                     WooCommerce submenu + build asset enqueue
-    Rest.php                       GET /wp-json/wc-plugin-boilerplate/v1/status
-    Cli.php                       wp wc-plugin-boilerplate status
-src-ui/                           React/TypeScript admin app
+    Rest.php                       /status (manage_woocommerce) + /health (public)
+    Cli.php                       wp wc-plugin-boilerplate status [--format=json]
+src-ui/                           React/TypeScript admin app + block checkout script
 tests/
   bootstrap.php                    WP-PHPUnit bootstrap
   wp-tests-config.php              WP_PHPUnit config + SQLite path
-  Unit/PluginTest.php             PHPUnit tests
+  Support/GatewayTestCase.php     Order/product/HTTP/webhook test helpers
+  Unit/PluginTest.php             Bootstrap, registry, REST, activation tests
+  Unit/UninstallTest.php          Uninstall cleanup tests
+  Unit/Gateways/ExampleGatewayTest.php
+  Unit/Modules/                   Admin, Cli, Inventory, Payments, Pricing tests
   e2e/admin.spec.ts               Playwright tests
   e2e/ci-auto-login.php           CI-only /studio-auto-login emulation
-  e2e/router.php                   Router copied into WP root by CI
+  e2e/router.php                  Router copied into WP root by CI
   phpstan/bootstrap.php            Defines plugin constants for PHPStan
 bin/
   install-wp-tests.sh              Installs WP PHPUnit test library
   setup-wp-test-env.sh             Builds disposable WP + WC + SQLite site
+  scaffold-plugin.php             Composer post-create-project-cmd scaffolder
 .github/workflows/ci.yml          GitHub Actions
 ```
 
 ### Module rules
 
-- One module = **one final class in one file** under `src/Modules/`.
-- Register every module in `ThothProcess\Plugin::modules()`.
+- One module = **one final class in one file** under `src/Modules/` implementing `ThothProcess\Contracts\ModuleInterface`.
+- Register every module in `ThothProcess\Plugin::modules()`; the list is filterable via `wc_plugin_boilerplate_modules`.
 - The current module keys are: `pricing`, `payments`, `inventory`, `admin`, `rest`, `cli`.
 - `Plugin::init()` runs on `plugins_loaded` and only registers modules when `class_exists( 'WooCommerce' )`.
 - Activation (`Plugin::activate()`):
@@ -131,10 +148,13 @@ bin/
 ### Admin / React app
 
 - `Admin::register_menu()` adds **WooCommerce → WC Plugin Boilerplate** (`admin.php?page=wc-plugin-boilerplate`) for users with `manage_woocommerce`.
-- `Admin::enqueue_assets()` loads `build/index.js`, optional `build/index.css`, and dependencies/version from `build/index.asset.php`.
+- `Admin::enqueue_assets()` loads `build/index.js`, optional `build/index.css` (handle `wc-plugin-boilerplate-admin-style`), and dependencies/version from `build/index.asset.php`.
+- REST: `/wc-plugin-boilerplate/v1/health` is public (`{ "status": "ok" }`); `/wc-plugin-boilerplate/v1/status` requires `manage_woocommerce`.
+- Payments: `Payments::GATEWAYS` registers `ExampleGateway`; gateway classes are validated with `is_subclass_of( ..., WC_Payment_Gateway::class )`; Blocks integration registers `ExampleGatewayBlocks` on `woocommerce_blocks_payment_method_type_registration`.
 - The page keeps the PHP status summary and mounts the React app at `#wc-plugin-boilerplate-root`.
 - React app:
-  - `src-ui/App.tsx` — QueryClientProvider and status panel.
+  - `src-ui/App.tsx` — QueryClientProvider, status panel, loading/error/empty states.
+  - `src-ui/payment-method-example.js` — WooCommerce Blocks payment method entry.
   - `src-ui/lib/api.ts` — `fetchStatus()` via `@wordpress/api-fetch`; `formatModuleName()`.
   - `src-ui/components/modules-table.tsx` — TanStack Table v9 module table.
   - `src-ui/components/ui/` — Shadcn-style UI components.
@@ -164,7 +184,7 @@ bin/
 
 `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch:
 
-1. **PHP 8.1–8.4**: `composer install`, `composer lint`, `composer analyse`, install WP test library, run `bin/setup-wp-test-env.sh`, run `composer test` with `WP_TESTS_ABSPATH`.
+1. **PHP 8.1–8.5**: `composer install`, `composer lint`, `composer analyse`, install WP test library, run `bin/setup-wp-test-env.sh`, run `composer test` with `WP_TESTS_ABSPATH`.
 2. **JS / React (Node 22)**: `pnpm install --frozen-lockfile`, `pnpm run typecheck`, `pnpm run lint:js`, `pnpm test`, `pnpm run build`.
 3. **Playwright E2E**: PHP 8.4, `composer install`, `pnpm install --frozen-lockfile`, `pnpm run build`, install Playwright Chromium, assemble WordPress + WooCommerce + SQLite, symlink the plugin, activate WooCommerce + `wc-plugin-boilerplate`, copy `router.php` and `ci-auto-login.php`, start `php -S 127.0.0.1:8888`, run `pnpm run test:e2e`.
 
@@ -173,14 +193,18 @@ The E2E job must run `composer install`; without `vendor/autoload.php`, the plug
 ## Before finishing a change
 
 1. Run `composer verify` (with `WP_TESTS_ABSPATH` if outside a WordPress site).
-2. If you changed the admin UI, run `pnpm run test:e2e` against a running site.
-3. Update `CHANGELOG.md` under `## [Unreleased]` for user-visible changes.
-4. Ensure generated files are not staged: `vendor/`, `node_modules/`, `build/`, `tests/.phpunit.sqlite*`, `tests/index.php`, `tests/.htaccess`, `.agents/`, `test-results/`, `playwright-report/`, `.DS_Store`.
+2. If you changed the admin UI or gateway behavior, run `pnpm run test:e2e` against a running site.
+3. If you added a payment gateway, add/update tests under `tests/Unit/Gateways/` using `tests/Support/GatewayTestCase.php`.
+4. Update `CHANGELOG.md` under `## [Unreleased]` for user-visible changes.
+5. Ensure generated files are not staged: `vendor/`, `node_modules/`, `build/`, `.phpunit.result.cache`, `tests/.phpunit.sqlite*`, `tests/index.php`, `tests/.htaccess`, `.agents/`, `test-results/`, `playwright-report/`, `.DS_Store`.
+6. Derived plugins can be created via `composer create-project thothprocess/wc-plugin-boilerplate <slug>`; the scaffolder is `bin/scaffold-plugin.php`.
 
 ## Key references
 
 - `README.md` — setup, Studio CLI workflow, REST/CLI/constants reference
 - `CONTRIBUTING.md` — contributor workflow and test setup
 - `CHANGELOG.md` — Keep a Changelog / SemVer history
+- `bin/scaffold-plugin.php` — Composer create-project scaffolder
+- `src/Gateways/AbstractGateway.php` / `ExampleGateway.php` — payment gateway example
 - `.github/workflows/ci.yml` — authoritative CI steps
 - `phpcs.xml.dist`, `phpstan.neon.dist`, `phpunit.xml.dist`, `vitest.config.mts`, `playwright.config.ts`
